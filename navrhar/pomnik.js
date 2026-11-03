@@ -320,7 +320,7 @@
 
     // kóty
     kota(X(-W2), gy + 48, X(W2), gy + 48, stav.sirka + ' cm');
-    var celk = R + SOKL_V + st.h, kx = X(W2 + (stav.chodnik === 'kamen' ? CHOD_B : 0)) + 56;
+    var celk = R + SOKL_V + st.h, kx = Math.min(X(W2 + (stav.chodnik === 'kamen' ? CHOD_B : 0)) + 56, 914); // 914 = popisek kóty se vejde do plátna 1000
     kota(kx, Y(celk), kx, gy, '≈ ' + Math.round(celk) + ' cm');
     kota(X(-W2) - 30, Y(R), X(-W2) - 30, gy, R + ' cm', -1);
     kota(sx, sy - 24, sx + sw, sy - 24, st.w + ' cm');

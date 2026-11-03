@@ -263,13 +263,20 @@
   }
 
   /* --- výběr, posun a otočení nápisu / ornamentu (drag po desce + lišta) --- */
-  var posledni = null, bezVyberu = false, cil = 'txt', tah = null, KROK = 5, KROK_ROT = 2;
+  var posledni = null, bezVyberu = false, cil = 'txt', tah = null, KROK = 5, KROK_ROT = 2, uchyt = null, UCHYT_R = 22;
   function oznacVyber(info) {
-    var b = info[cil + 'Box']; if (!b) return;
-    g.save(); g.translate(b.cx, b.cy); g.rotate(b.rot * Math.PI / 180);
+    var b = info[cil + 'Box']; uchyt = null; if (!b) return;
+    var a = b.rot * Math.PI / 180, d = b.h / 2 + 12 + 46; // otáčecí úchyt nad horní hranou rámečku
+    g.save(); g.translate(b.cx, b.cy); g.rotate(a);
     g.setLineDash([10, 8]); g.lineWidth = 2; g.strokeStyle = 'rgba(216,184,133,.9)';
-    g.strokeRect(-b.w / 2 - 12, -b.h / 2 - 12, b.w + 24, b.h + 24); g.restore();
+    g.strokeRect(-b.w / 2 - 12, -b.h / 2 - 12, b.w + 24, b.h + 24);
+    g.setLineDash([]); g.beginPath(); g.moveTo(0, -b.h / 2 - 12); g.lineTo(0, -d + UCHYT_R); g.stroke();
+    g.beginPath(); g.arc(0, -d, UCHYT_R, 0, Math.PI * 2); g.fillStyle = 'rgba(216,184,133,.95)'; g.fill();
+    g.strokeStyle = '#1a1712'; g.lineWidth = 3; g.beginPath(); g.arc(0, -d, UCHYT_R * 0.5, -Math.PI * 0.9, Math.PI * 0.55); g.stroke();
+    g.restore();
+    uchyt = { x: b.cx + Math.sin(a) * d, y: b.cy - Math.cos(a) * d };
   }
+  function naUchytu(p) { return uchyt && Math.hypot(p.x - uchyt.x, p.y - uchyt.y) <= UCHYT_R + 14; }
   function vyber(c) {
     if (c === 'orn' && !udaje.orn) c = 'txt';
     cil = c;
@@ -298,32 +305,52 @@
     var d = $(id); if (!d) return;
     document.querySelectorAll('details.sekce[data-krok]').forEach(function (o) { o.open = o === d; });
     if (posun) {
-      var hlavicka = d.querySelector('summary');
-      hlavicka.focus({ preventScroll: true });
-      var nav = document.querySelector('.nav');
-      var offset = nav ? nav.getBoundingClientRect().height : 0;
-      if (window.matchMedia('(max-width: 899px)').matches) {
-        offset += cv.closest('.stage').getBoundingClientRect().height;
-      }
-      window.scrollTo({ top: Math.max(0, window.scrollY + d.getBoundingClientRect().top - offset - 14), behavior: 'smooth' });
+      d.querySelector('summary').focus({ preventScroll: true });
+      posunNaKrok(d);
     }
+  }
+  // horní hrana viditelné plochy pro formulář: pod navigací, na mobilu i pod sticky deskou
+  function hornaHrana() {
+    var nav = document.querySelector('.nav');
+    var h = nav ? nav.getBoundingClientRect().height : 0;
+    if (window.matchMedia('(max-width: 899px)').matches) h += cv.closest('.stage').getBoundingClientRect().height;
+    return h;
+  }
+  function posunNaKrok(d) {
+    window.scrollTo({ top: Math.max(0, window.scrollY + d.getBoundingClientRect().top - hornaHrana() - 14), behavior: 'smooth' });
   }
   function otevri(id) { otevriKrok('sek-' + id, false); }
   document.querySelectorAll('[data-dalsi]').forEach(function (b) {
     b.addEventListener('click', function () { otevriKrok(b.dataset.dalsi, true); });
   });
   cv.addEventListener('pointerdown', function (e) {
-    var p = bod(e), co = coPodBodem(p);
-    if (!co) return;
-    vyber(co); // sekci akordeonu neotvírat — změna výšky panelu by posunula stránku pod kurzorem
-    var b = posledni[co + 'Box'];
-    tah = { x: p.x, y: p.y, dx: udaje[co + 'Dx'], dy: udaje[co + 'Dy'], cx: b.cx, cy: b.cy };
+    var p = bod(e), b;
+    if (naUchytu(p)) { // otáčení tahem za úchyt kolem středu objektu
+      b = posledni[cil + 'Box'];
+      tah = { rot: true, cx: b.cx, cy: b.cy, a0: Math.atan2(p.y - b.cy, p.x - b.cx), r0: udaje[cil + 'Rot'] || 0 };
+    } else {
+      var co = coPodBodem(p);
+      if (!co) return;
+      vyber(co);
+      b = posledni[co + 'Box'];
+      tah = { x: p.x, y: p.y, dx: udaje[co + 'Dx'], dy: udaje[co + 'Dy'], cx: b.cx, cy: b.cy, co: co, posunuto: false };
+    }
     cv.setPointerCapture(e.pointerId); cv.classList.add('is-tah');
     e.preventDefault(); kresli();
   });
   cv.addEventListener('pointermove', function (e) {
     var p = bod(e);
-    if (!tah) { cv.style.cursor = coPodBodem(p) ? 'grab' : ''; return; }
+    if (!tah) { cv.style.cursor = naUchytu(p) ? 'alias' : coPodBodem(p) ? 'grab' : ''; return; }
+    if (tah.rot) {
+      var st = tah.r0 + (Math.atan2(p.y - tah.cy, p.x - tah.cx) - tah.a0) * 180 / Math.PI;
+      st = ((st + 540) % 360) - 180;
+      if (Math.abs(st) < 3) st = 0; // přichytit na vodorovnou polohu
+      udaje[cil + 'Rot'] = Math.round(st);
+      $('o-rot').textContent = udaje[cil + 'Rot'] + '°';
+      zmena(); return;
+    }
+    if (!tah.posunuto && Math.hypot(p.x - tah.x, p.y - tah.y) < 8) return; // klepnutí, ne tah
+    tah.posunuto = true;
     // střed objektu zůstane na desce
     var mx = Math.max(PX, Math.min(PX + PW, tah.cx + p.x - tah.x)) - tah.cx;
     var my = Math.max(PY, Math.min(PY + PH, tah.cy + p.y - tah.y)) - tah.cy;
@@ -332,12 +359,21 @@
     zmena();
   });
   function konecTahu() { if (tah) { tah = null; cv.classList.remove('is-tah'); } }
-  cv.addEventListener('pointerup', konecTahu);
+  /* Klepnutí na nápis (bez posunu) otevře jeho úpravu: krok 1 a kurzor do prvního prázdného/prvního jména. */
+  cv.addEventListener('pointerup', function () {
+    var t = tah; konecTahu();
+    if (!t || t.rot || t.posunuto) return;
+    if (t.co === 'txt') {
+      otevriKrok('sek-text', window.matchMedia('(max-width: 899px)').matches);
+      var pole = osobyEl.querySelector('.person:not([hidden]) input[data-k="jmeno"]');
+      if (pole) pole.focus({ preventScroll: true });
+    } else if (t.co === 'orn') otevriKrok('sek-deska', window.matchMedia('(max-width: 899px)').matches);
+  });
   cv.addEventListener('pointercancel', konecTahu);
 
   document.querySelectorAll('.lista__cil button').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (b.dataset.cil === 'orn' && !udaje.orn) { otevri('kamen'); KP.toast('Nejdřív vyberte ornament.'); return; }
+      if (b.dataset.cil === 'orn' && !udaje.orn) { otevri('deska'); KP.toast('Nejdřív vyberte ornament.'); return; }
       vyber(b.dataset.cil); kresli();
     });
   });
@@ -380,8 +416,10 @@
     d.addEventListener('toggle', function () {
       if (!d.open) return;
       document.querySelectorAll('details.sekce[data-krok]').forEach(function (o) { if (o !== d) o.open = false; });
-      if (d.id === 'sek-kamen' && udaje.orn) vyber('orn'); else if (d.id === 'sek-text') vyber('txt');
+      if (d.id === 'sek-deska' && udaje.orn) vyber('orn'); else if (d.id === 'sek-text') vyber('txt');
       kresli();
+      // mobil: zavřením předchozího kroku se obsah nad ním zkrátí a nový krok by zajel pod desku
+      if (window.matchMedia('(max-width: 899px)').matches && d.getBoundingClientRect().top < hornaHrana()) posunNaKrok(d);
     });
   });
 

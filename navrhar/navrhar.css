@@ -365,9 +365,16 @@
 .tool--napis .napis-akce__vedlejsi #doPomniku:hover,
 .tool--napis .napis-akce__vedlejsi #stahnout:hover { color: var(--gold-2); }
 
-/* Lista už není vedle plátna; náhled využije celou šířku pravého sloupce. */
-.tool--napis .stage__wrap { display: block; }
-.tool--napis .stage__wrap .stage__frame { width: 100%; }
+/* Lišta posunu a otočení stojí vedle pomníku (zadání AP 14. 10.); na úzkém displeji pod ním v řádku. */
+.tool--napis .stage__wrap { display: flex; gap: 14px; align-items: flex-start; }
+.tool--napis .stage__wrap .stage__frame { flex: 1; min-width: 0; }
+.tool--napis .lista { position: sticky; top: 90px; }
+@media (max-width: 899px) {
+  .tool--napis .stage__wrap { flex-direction: column; }
+  .tool--napis .lista { position: static; flex: none; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .tool--napis .lista__cil { grid-template-columns: 1fr 1fr; }
+  .tool--napis .lista__tip { flex-basis: 100%; }
+}
 
 /* Přesný desktopový práh specifikace je 900 px. */
 @media (min-width: 900px) {
@@ -419,6 +426,32 @@
   }
   .tool--napis .stage__note { margin: 6px 2px 0; font-size: 12px; line-height: 1.35; }
   .tool--napis .panel--sekce { width: 100%; }
+
+  /* Mobil: lepivý náhled musí nechat místo formuláři. Deska nižší, lišta v jednom řádku pro palec;
+     šipky nahrazuje tah prstem, nápověda a poznámka by jen zabíraly výšku. */
+  .tool--napis .stage__frame canvas { max-height: 30vh; }
+  .tool--napis .stage__wrap { gap: 6px; }
+  .tool--napis .lista {
+    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch;
+    gap: 4px; padding: 0; border: 0; background: none;
+  }
+  .tool--napis .lista__sipky,
+  .tool--napis .lista__tip,
+  .tool--napis .stage__note { display: none; }
+  .tool--napis .lista__cil { display: flex; gap: 4px; flex: 0 0 auto; }
+  .tool--napis .lista__rot { display: flex; gap: 2px; flex: 0 0 auto; }
+  .tool--napis .lista__btn {
+    min-height: 40px; padding: 6px 5px; font-size: .7rem; letter-spacing: 0; white-space: nowrap;
+  }
+  .tool--napis .lista { overflow: hidden; }
+  /* Sticky deska potřebuje pod posledním krokem místo, jinak ho při doscrollování překryje. */
+  .tool--napis .panel--sekce { padding-bottom: 50vh; }
+  .tool--napis .lista__rot .lista__btn { width: 32px; padding: 6px 0; }
+  .tool--napis .lista__rot output { min-width: 26px; align-self: center; font-size: .7rem; }
+  .tool--napis .lista > [data-akce="stred"],
+  .tool--napis .lista > [data-akce="reset"] { flex: 1 1 0; }
+  /* Při psaní (otevřená klávesnice) kontaktní lišta dole překrývá pole. */
+  body:has(.tool--napis input:focus, .tool--napis textarea:focus, .tool--napis select:focus) .mbar { display: none; }
   .tool--napis .ctl-row > *,
   .tool--napis .chips > *,
   .tool--napis .lista > * { min-width: 0; }
